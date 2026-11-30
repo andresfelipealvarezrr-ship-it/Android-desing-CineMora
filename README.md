@@ -24,9 +24,11 @@ sequenceDiagram
     V-->>H: HomeUiState
 ~~~
 
-El detalle y los tráileres siguen la misma separación. La pantalla de tráiler solicita a su ViewModel; este pide al repositorio el video de TMDB y solo reproduce una clave oficial de YouTube cuando la API la entrega.
+El detalle y los tráileres siguen la misma separación. La pantalla de tráiler solicita a su ViewModel; este pide al repositorio los videos de TMDB. Entre los videos de YouTube devueltos, la aplicación prefiere el primer tráiler oficial; si no hay uno, elige el primer tráiler y, si tampoco hay tráileres, el primer video de YouTube disponible. Si no hay videos de YouTube, muestra que no hay video disponible.
 
 **Mi lista** se guarda localmente con Room. Sus filtros **Todos**, **Películas** y **Series** se calculan sobre el flujo local, por lo que no alteran los datos guardados. La lista nunca escribe en TMDB.
+
+La aplicación no implementa un CRUD remoto propio ni un backend para crear, editar o eliminar contenidos remotos. Las operaciones de consultar, agregar y quitar de Mi lista se realizan sobre la base local de Room; las llamadas a TMDB son de consulta.
 
 Desde cada título guardado se puede abrir **Similares**. La pantalla de recomendaciones consulta uno de estos endpoints reales según el tipo del título:
 

@@ -108,6 +108,8 @@ flowchart LR
 
 Las rutas de CineMoraDestination.kt se mantienen tipadas con Serializable. Inicio y Mi lista navegan con Detalle(id, tipo), y Detalle abre Trailer(id, tipo). Desde Mi lista, el botón **Similares** abre Recomendaciones(id, tipo).
 
+Al regresar desde Detalle se llama a `navigateUp()`: se vuelve a la pantalla anterior de la pila, que puede ser Inicio, Mi lista o Recomendaciones según el recorrido realizado.
+
 RecomendacionesViewModel recupera el origen desde MiListaRepository y pide `obtenerRecomendaciones` a CatalogoRepository. TmdbCatalogoRepository selecciona `GET /3/movie/{id}/recommendations` o `GET /3/tv/{id}/recommendations`, mapea la respuesta real y guarda sus resultados solo en la caché remota de la sesión para que DetalleViewModel pueda abrirlos. No inserta recomendaciones en Room.
 
 ~~~mermaid
@@ -117,11 +119,14 @@ flowchart TD
     L -->|Similares id/tipo| R[Recomendaciones]
     R -->|Detalle id/tipo| D
     D -->|Trailer id/tipo| T[Tráiler]
-    D -->|navigateUp| I
+    D -->|navigateUp| A{Pantalla anterior según el recorrido}
+    A -->|Abierto desde Inicio| I
+    A -->|Abierto desde Mi lista| L
+    A -->|Abierto desde Recomendaciones| R
     T -->|navigateUp| D
 ~~~
 
-TrailerPlayerViewModel consulta movie/{id}/videos o tv/{id}/videos, elige preferentemente un tráiler oficial de YouTube y comunica Cargando, Disponible, NoDisponible o Error. La pantalla no inventa identificadores de video.
+TrailerPlayerViewModel solicita al repositorio los videos de movie/{id}/videos o tv/{id}/videos y comunica Cargando, Disponible, NoDisponible o Error. El repositorio filtra los videos de YouTube y selecciona, en este orden: el primer tráiler oficial, el primer tráiler o el primer video disponible de YouTube. Si no hay ninguno, devuelve NoDisponible. La pantalla no inventa identificadores de video.
 
 RecomendacionesScreen comunica Cargando, Éxito, Sin recomendaciones, Error u Origen no disponible. Los estados Sin recomendaciones y Error permiten volver a consultar; Error también muestra el mensaje de conexión o HTTP entregado por el repositorio.
 
@@ -140,6 +145,8 @@ No copies una credencial al README, capturas ni consola.
 
 ## Límites deliberados
 
-TMDB es una fuente de metadatos y no da una URL de reproducción completa. Por eso se eliminó el reproductor de archivos Archive.org y se conserva únicamente el tráiler entregado por TMDB.
+TMDB es una fuente de metadatos y no da una URL de reproducción completa. Por eso se eliminó el reproductor de archivos Archive.org y se conserva la reproducción del video de YouTube seleccionado entre los resultados de TMDB según la prioridad descrita arriba.
 
 Room persiste únicamente Mi lista en el dispositivo. Borrar los datos de la aplicación o desinstalarla elimina esa base local; ni Room ni los filtros modifican la información de TMDB.
+
+La aplicación no implementa un CRUD remoto propio ni un backend para crear, editar o eliminar contenidos remotos. MiListaDao permite consultar, agregar y quitar contenidos en Room; TmdbApi declara únicamente endpoints GET de consulta.
