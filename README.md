@@ -26,6 +26,15 @@ sequenceDiagram
 
 El detalle y los tráileres siguen la misma separación. La pantalla de tráiler solicita a su ViewModel; este pide al repositorio el video de TMDB y solo reproduce una clave oficial de YouTube cuando la API la entrega.
 
+**Mi lista** se guarda localmente con Room. Sus filtros **Todos**, **Películas** y **Series** se calculan sobre el flujo local, por lo que no alteran los datos guardados. La lista nunca escribe en TMDB.
+
+Desde cada título guardado se puede abrir **Similares**. La pantalla de recomendaciones consulta uno de estos endpoints reales según el tipo del título:
+
+- `GET /3/movie/{id}/recommendations`
+- `GET /3/tv/{id}/recommendations`
+
+Los resultados no se agregan a Mi lista de forma automática; se pueden abrir y guardar manualmente desde su detalle.
+
 ## Configuración
 
 1. Abre el proyecto con Android Studio y espera la sincronización de Gradle.
@@ -49,10 +58,19 @@ El token se transforma en BuildConfig.TMDB_ACCESS_TOKEN durante la compilación.
 
 No se presentan elementos de ejemplo como reemplazo de una consulta fallida.
 
+## Estados de recomendaciones
+
+- **Carga:** se indica mientras TMDB consulta títulos similares al contenido guardado seleccionado.
+- **Éxito:** se muestran resultados reales de TMDB, que se pueden abrir.
+- **Sin recomendaciones:** TMDB respondió correctamente sin títulos para el origen; se puede volver a consultar.
+- **Error:** se diferencia una credencial ausente, problemas HTTP o una conexión fallida, y se ofrece **Reintentar**.
+
 ## Alcance de las acciones
 
-- **Mi lista:** se puede agregar o quitar un título real de TMDB durante la sesión actual. Es un StateFlow en memoria: no modifica TMDB y se pierde al cerrar el proceso.
-- **Agregar:** permanece como destino de navegación, pero informa que TMDB no permite crear títulos desde esta app. Crear, editar o eliminar datos de forma persistente requeriría una fuente propia (Room o backend), que no forma parte de esta entrega.
+- **Mi lista:** Room conserva los títulos agregados al cerrar y reabrir la app. La clave compuesta `id + tipo` evita duplicados, incluso si una película y una serie comparten el mismo identificador. No modifica TMDB.
+- **Filtros:** Todos, Películas y Series son una vista reactiva de la misma lista local; cambiar de filtro no elimina ni edita elementos.
+- **Recomendaciones:** solo se consultan desde un título guardado y proceden de TMDB. No se usan datos de reemplazo ni se agregan automáticamente a Room.
+- **Agregar:** permanece como destino de navegación, pero informa que TMDB no permite crear títulos desde esta app.
 - **Reproducir película:** se retiró porque TMDB no proporciona enlaces de streaming completos y el antiguo catálogo local ya no existe. **Ver tráiler** permanece cuando TMDB devuelve un video de YouTube.
 - **Dónde ver:** abre una búsqueda externa de JustWatch; no representa reproducción dentro de CineMora.
 

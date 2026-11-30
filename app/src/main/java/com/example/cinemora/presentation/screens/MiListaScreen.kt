@@ -27,7 +27,12 @@ import com.example.cinemora.presentation.viewmodel.MiListaFiltro
 import com.example.cinemora.presentation.viewmodel.MiListaViewModel
 
 @Composable
-fun MiListaScreen(viewModel: MiListaViewModel, onAbrir: (Contenido) -> Unit, onExplorar: () -> Unit) {
+fun MiListaScreen(
+    viewModel: MiListaViewModel,
+    onAbrir: (Contenido) -> Unit,
+    onRecomendar: (Contenido) -> Unit,
+    onExplorar: () -> Unit
+) {
     val contenidos by viewModel.contenidos.collectAsStateWithLifecycle()
     val filtroSeleccionado by viewModel.filtroSeleccionado.collectAsStateWithLifecycle()
     val lista by viewModel.contenidosFiltrados.collectAsStateWithLifecycle()
@@ -77,18 +82,60 @@ fun MiListaScreen(viewModel: MiListaViewModel, onAbrir: (Contenido) -> Unit, onE
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(lista, key = { "${it.tipo}-${it.id}" }) { item ->
                     Card(Modifier.fillMaxWidth().clickable { onAbrir(item) }, colors = CardDefaults.cardColors(Tarjeta), shape = RoundedCornerShape(12.dp)) {
-                        Row(Modifier.fillMaxWidth().height(122.dp).padding(10.dp)) {
-                            Poster(item, Modifier.width(72.dp).fillMaxHeight().background(Color(0xFF2B2838), RoundedCornerShape(8.dp)))
-                            Spacer(Modifier.width(11.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("${item.fechaLanzamiento.take(4)} · ${item.tipo}", color = TextoSecundario, fontSize = 9.sp)
-                                Text(item.titulo, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(item.sinopsis, color = Color(0xFFCCC5D1), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Spacer(Modifier.weight(1f))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 108.dp).padding(10.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Poster(
+                                    item,
+                                    Modifier.width(72.dp).height(108.dp)
+                                        .background(Color(0xFF2B2838), RoundedCornerShape(8.dp))
+                                )
+                                Spacer(Modifier.width(11.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("${item.fechaLanzamiento.take(4)} · ${item.tipo}", color = TextoSecundario, fontSize = 9.sp)
+                                    Text(
+                                        item.titulo,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        item.sinopsis,
+                                        color = Color(0xFFCCC5D1),
+                                        fontSize = 10.sp,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.height(4.dp))
                                     Text("Ver detalle ›", color = Color(0xFFE3B8FF), fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                                    Spacer(Modifier.weight(1f))
-                                    TextButton(onClick = { viewModel.quitar(item) }, contentPadding = PaddingValues(horizontal = 8.dp)) { Icon(Icons.Default.BookmarkRemove, null, modifier = Modifier.size(15.dp)); Text(" Quitar", fontSize = 10.sp) }
+                                }
+                            }
+                            HorizontalDivider(color = Color(0xFF302D37))
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(
+                                    onClick = { onRecomendar(item) },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp)
+                                ) {
+                                    Icon(Icons.Default.AutoAwesome, "Ver similares", modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Similares", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                TextButton(
+                                    onClick = { viewModel.quitar(item) },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp)
+                                ) {
+                                    Icon(Icons.Default.BookmarkRemove, "Quitar de Mi lista", modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Quitar", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -139,7 +186,7 @@ private fun RecommendationCard() {
     Card(colors = CardDefaults.cardColors(Tarjeta), shape = RoundedCornerShape(12.dp)) {
         Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(color = Color(0xFF3B2450), shape = CircleShape) { Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFFE1B5FF), modifier = Modifier.padding(10.dp)) }
-            Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text("Explora más en Inicio", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp); Text("CineMora aún no calcula recomendaciones personalizadas.", color = TextoSecundario, fontSize = 10.sp) }
+            Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text("Recomendaciones de TMDB", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp); Text("En un título guardado, pulsa Similares para consultar recomendaciones reales.", color = TextoSecundario, fontSize = 10.sp) }
             Text("Local", color = Color(0xFFE1B5FF), fontSize = 10.sp)
         }
     }

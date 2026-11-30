@@ -13,8 +13,15 @@ sealed interface ResultadoTrailer {
     data class Error(val mensaje: String) : ResultadoTrailer
 }
 
+sealed interface ResultadoRecomendaciones {
+    data class Exito(val contenidos: List<Contenido>) : ResultadoRecomendaciones
+    data object SinRecomendaciones : ResultadoRecomendaciones
+    data class Error(val mensaje: String) : ResultadoRecomendaciones
+}
+
 interface CatalogoRepository {
     suspend fun obtenerCatalogo(): ResultadoCatalogo
     suspend fun obtenerTrailer(contenido: Contenido): ResultadoTrailer
+    suspend fun obtenerRecomendaciones(contenido: Contenido): ResultadoRecomendaciones
     fun buscarContenido(id: Int, tipo: String): Contenido?
 }

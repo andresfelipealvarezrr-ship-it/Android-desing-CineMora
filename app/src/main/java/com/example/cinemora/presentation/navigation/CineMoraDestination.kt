@@ -26,3 +26,9 @@ data class Trailer(
     val contenidoId: Int,
     val contenidoTipo: String
 )
+
+@Serializable
+data class Recomendaciones(
+    val contenidoId: Int,
+    val contenidoTipo: String
+)

@@ -25,4 +25,16 @@ interface TmdbApi {
         @Path("id") id: Int,
         @Query("language") language: String = "es-CO"
     ): Response<TmdbVideosResponseDto>
+
+    @GET("3/movie/{id}/recommendations")
+    suspend fun obtenerRecomendacionesDePelicula(
+        @Path("id") id: Int,
+        @Query("language") language: String = "es-CO"
+    ): Response<TmdbTrendingResponseDto>
+
+    @GET("3/tv/{id}/recommendations")
+    suspend fun obtenerRecomendacionesDeSerie(
+        @Path("id") id: Int,
+        @Query("language") language: String = "es-CO"
+    ): Response<TmdbTrendingResponseDto>
 }

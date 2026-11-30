@@ -9,6 +9,10 @@ com.example.cinemora/
 │   │   └── TmdbApi.kt
 │   ├── dto/
 │   │   └── TmdbDtos.kt
+│   ├── local/
+│   │   ├── CineMoraDatabase.kt
+│   │   ├── MiListaDao.kt
+│   │   └── MiListaEntity.kt
 │   ├── network/
 │   │   └── TmdbNetwork.kt
 │   └── repository/
@@ -27,6 +31,7 @@ com.example.cinemora/
 │   │   ├── HomeScreen.kt
 │   │   ├── DetalleScreen.kt
 │   │   ├── MiListaScreen.kt
+│   │   ├── RecomendacionesScreen.kt
 │   │   ├── AgregarContenidoScreen.kt
 │   │   ├── TrailerPlayerScreen.kt
 │   │   └── ProfileScreen.kt
@@ -34,12 +39,14 @@ com.example.cinemora/
 │       ├── HomeViewModel.kt
 │       ├── DetalleViewModel.kt
 │       ├── MiListaViewModel.kt
+│       ├── RecomendacionesViewModel.kt
 │       ├── AgregarContenidoViewModel.kt
 │       └── TrailerPlayerViewModel.kt
 ├── ui/theme/
 │   ├── Color.kt
 │   ├── Theme.kt
 │   └── Type.kt
+├── CineMoraApplication.kt
 └── MainActivity.kt
 ~~~
 
@@ -49,12 +56,13 @@ com.example.cinemora/
 | --- | --- |
 | presentation/screens | Dibuja Compose y reacciona a estados, sin llamar HTTP. |
 | presentation/viewmodel | Inicia casos de uso con viewModelScope y expone StateFlow. |
-| data/repository | Define contratos, traduce DTO a Contenido, conserva el último catálogo y modela errores. |
+| data/repository | Define contratos, traduce DTO a Contenido, conserva en memoria de sesión los resultados remotos que se pueden abrir y modela errores. |
 | data/api | Declara los endpoints Retrofit de TMDB. |
 | data/network | Configura base URL, Json de Kotlinx Serialization, OkHttp y el encabezado Bearer. |
 | data/dto | Representa JSON real de TMDB con Serializable y SerialName. |
+| data/local | Room define la entidad de Mi lista, su DAO y la base SQLite privada del dispositivo. |
 
-AppContainer realiza la inyección manual de las dos implementaciones actuales. Esto evita que las pantallas construyan clientes de red o repositorios.
+AppContainer realiza la inyección manual. CineMoraApplication lo inicializa con el contexto de aplicación para crear Room, mientras que las pantallas solo reciben ViewModels y nunca acceden a Retrofit o Room directamente.
 
 ## Recorrido de Inicio
 
@@ -80,14 +88,34 @@ flowchart LR
 
 Los mensajes HTTP distinguen, entre otros, 401/403 (credencial), 429 (límite de TMDB) y problemas de conexión. El interceptor no registra la cabecera ni el token.
 
-## Navegación y detalle
+## Mi lista local y filtros
 
-Las rutas de CineMoraDestination.kt se mantienen tipadas con Serializable. Inicio y Mi lista navegan con Detalle(id, tipo), y Detalle abre Trailer(id, tipo). El objeto completo no se serializa en la ruta; DetalleViewModel lo recupera del catálogo obtenido en la sesión.
+MiListaRepository está implementado por RoomMiListaRepository. Expone un StateFlow de Contenido mapeado desde MiListaEntity y ejecuta las escrituras mediante MiListaDao. La tabla `mi_lista` usa la clave primaria compuesta `(id, tipo)` y `OnConflictStrategy.IGNORE`; por eso no duplica un título guardado y permite que coincidan los identificadores de una película y una serie.
+
+MiListaViewModel combina ese StateFlow con el filtro seleccionado. Todos devuelve la lista completa, Películas compara `tipo == "movie"` y Series compara `tipo == "tv"`. Estas operaciones son vistas derivadas: no cambian Room.
+
+~~~mermaid
+flowchart LR
+    MLS[MiListaScreen] --> MVM[MiListaViewModel]
+    MVM --> MLR[MiListaRepository]
+    MLR --> DAO[MiListaDao]
+    DAO --> DB[(Room / SQLite)]
+    DB -->|Flow| DAO
+    DAO -->|StateFlow de Contenido| MVM
+~~~
+
+## Recomendaciones y navegación
+
+Las rutas de CineMoraDestination.kt se mantienen tipadas con Serializable. Inicio y Mi lista navegan con Detalle(id, tipo), y Detalle abre Trailer(id, tipo). Desde Mi lista, el botón **Similares** abre Recomendaciones(id, tipo).
+
+RecomendacionesViewModel recupera el origen desde MiListaRepository y pide `obtenerRecomendaciones` a CatalogoRepository. TmdbCatalogoRepository selecciona `GET /3/movie/{id}/recommendations` o `GET /3/tv/{id}/recommendations`, mapea la respuesta real y guarda sus resultados solo en la caché remota de la sesión para que DetalleViewModel pueda abrirlos. No inserta recomendaciones en Room.
 
 ~~~mermaid
 flowchart TD
     I[Inicio] -->|Detalle id/tipo| D[Detalle]
     L[Mi lista] -->|Detalle id/tipo| D
+    L -->|Similares id/tipo| R[Recomendaciones]
+    R -->|Detalle id/tipo| D
     D -->|Trailer id/tipo| T[Tráiler]
     D -->|navigateUp| I
     T -->|navigateUp| D
@@ -95,14 +123,18 @@ flowchart TD
 
 TrailerPlayerViewModel consulta movie/{id}/videos o tv/{id}/videos, elige preferentemente un tráiler oficial de YouTube y comunica Cargando, Disponible, NoDisponible o Error. La pantalla no inventa identificadores de video.
 
+RecomendacionesScreen comunica Cargando, Éxito, Sin recomendaciones, Error u Origen no disponible. Los estados Sin recomendaciones y Error permiten volver a consultar; Error también muestra el mensaje de conexión o HTTP entregado por el repositorio.
+
 ## Credencial y demostración en clase
 
 1. Mantén TMDB_ACCESS_TOKEN en local.properties, nunca en Kotlin.
 2. Sincroniza, ejecuta y activa conexión.
 3. En Inicio observa el indicador de carga y luego tarjetas que cambian al consultar tendencias de TMDB.
 4. Abre un detalle: título, póster, sinopsis, género y puntuación proceden del DTO remoto.
-5. Pulsa **Ver tráiler** para demostrar el segundo endpoint.
-6. Desactiva la red o reemplaza temporalmente el token local por un valor inválido: Inicio debe mostrar un error y **Reintentar**, sin títulos de ejemplo.
+5. Guarda un título, entra en **Mi lista** y pulsa **Similares** para demostrar los endpoints de recomendaciones.
+6. Pulsa una recomendación para abrir su detalle y vuelve; no aparecerá en Mi lista hasta que la agregues manualmente.
+7. Pulsa **Ver tráiler** para demostrar el endpoint de videos.
+8. Desactiva la red o reemplaza temporalmente el token local por un valor inválido: Inicio o Recomendaciones debe mostrar un error y **Reintentar**, sin títulos de ejemplo.
 
 No copies una credencial al README, capturas ni consola.
 
@@ -110,4 +142,4 @@ No copies una credencial al README, capturas ni consola.
 
 TMDB es una fuente de metadatos y no da una URL de reproducción completa. Por eso se eliminó el reproductor de archivos Archive.org y se conserva únicamente el tráiler entregado por TMDB.
 
-MiListaEnMemoriaRepository demuestra el flujo reactivo de agregar/quitar durante la ejecución, pero no es persistencia. No modifica el catálogo remoto. La pantalla **Agregar** aclara que una operación CRUD propia quedaría pendiente hasta que se autorice Room o un backend; por ese motivo tampoco se incorpora el CRUD que un ejemplo como AutoRent podría requerir.
+Room persiste únicamente Mi lista en el dispositivo. Borrar los datos de la aplicación o desinstalarla elimina esa base local; ni Room ni los filtros modifican la información de TMDB.

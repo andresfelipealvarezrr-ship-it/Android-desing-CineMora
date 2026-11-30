@@ -12,7 +12,7 @@ class TmdbCatalogoRepository(
     private val api: TmdbApi = TmdbNetwork.api,
     private val tokenConfigurado: () -> Boolean = TmdbNetwork::tieneToken
 ) : CatalogoRepository {
-    private var ultimoCatalogo: List<Contenido> = emptyList()
+    private val contenidosConsultados = mutableMapOf<Pair<Int, String>, Contenido>()
 
     override suspend fun obtenerCatalogo(): ResultadoCatalogo {
         if (!tokenConfigurado()) {
@@ -30,7 +30,7 @@ class TmdbCatalogoRepository(
             val contenidos = response.body().orEmpty()
                 .mapNotNull(TmdbContenidoDto::aContenido)
 
-            ultimoCatalogo = contenidos
+            cachear(contenidos)
             if (contenidos.isEmpty()) ResultadoCatalogo.Vacio
             else ResultadoCatalogo.Exito(contenidos)
         } catch (_: IOException) {
@@ -62,8 +62,45 @@ class TmdbCatalogoRepository(
         }
     }
 
+    override suspend fun obtenerRecomendaciones(contenido: Contenido): ResultadoRecomendaciones {
+        if (!tokenConfigurado()) {
+            return ResultadoRecomendaciones.Error(
+                "Falta la credencial de TMDB para consultar recomendaciones."
+            )
+        }
+
+        return try {
+            val respuesta = when (contenido.tipo) {
+                "movie" -> api.obtenerRecomendacionesDePelicula(contenido.id)
+                "tv" -> api.obtenerRecomendacionesDeSerie(contenido.id)
+                else -> return ResultadoRecomendaciones.Error("Tipo de contenido no compatible.")
+            }
+            if (!respuesta.isSuccessful) return ResultadoRecomendaciones.Error(mensajeHttp(respuesta.code()))
+
+            val recomendaciones = respuesta.body().orEmpty()
+                .mapNotNull { it.aContenido(contenido.tipo) }
+                .filterNot { it.id == contenido.id && it.tipo == contenido.tipo }
+
+            cachear(recomendaciones)
+            if (recomendaciones.isEmpty()) ResultadoRecomendaciones.SinRecomendaciones
+            else ResultadoRecomendaciones.Exito(recomendaciones)
+        } catch (_: IOException) {
+            ResultadoRecomendaciones.Error(
+                "No se pudo conectar con TMDB para buscar recomendaciones. Revisa tu conexión e inténtalo de nuevo."
+            )
+        } catch (_: Exception) {
+            ResultadoRecomendaciones.Error("No se pudieron interpretar las recomendaciones de TMDB.")
+        }
+    }
+
     override fun buscarContenido(id: Int, tipo: String): Contenido? =
-        ultimoCatalogo.firstOrNull { it.id == id && it.tipo == tipo }
+        contenidosConsultados[id to tipo]
+
+    private fun cachear(contenidos: List<Contenido>) {
+        contenidos.forEach { contenido ->
+            contenidosConsultados[contenido.id to contenido.tipo] = contenido
+        }
+    }
 
     private fun mensajeHttp(codigo: Int): String = when (codigo) {
         401, 403 -> "TMDB rechazó la credencial. Revisa TMDB_ACCESS_TOKEN en local.properties."
@@ -72,8 +109,10 @@ class TmdbCatalogoRepository(
     }
 }
 
-private fun TmdbContenidoDto.aContenido(): Contenido? {
-    val tipoRemoto = mediaType?.takeIf { it == "movie" || it == "tv" } ?: return null
+private fun TmdbContenidoDto.aContenido(tipoEsperado: String? = null): Contenido? {
+    val tipoRemoto = tipoEsperado?.takeIf { it == "movie" || it == "tv" }
+        ?: mediaType?.takeIf { it == "movie" || it == "tv" }
+        ?: return null
     val titulo = if (tipoRemoto == "movie") title else name
     if (titulo.isNullOrBlank()) return null
 

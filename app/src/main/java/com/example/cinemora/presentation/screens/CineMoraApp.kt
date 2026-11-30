@@ -34,6 +34,7 @@ import com.example.cinemora.presentation.navigation.Detalle
 import com.example.cinemora.presentation.navigation.Inicio
 import com.example.cinemora.presentation.navigation.Lista
 import com.example.cinemora.presentation.navigation.Perfil
+import com.example.cinemora.presentation.navigation.Recomendaciones
 import com.example.cinemora.presentation.navigation.Trailer
 import com.example.cinemora.presentation.viewmodel.DetalleViewModel
 
@@ -91,6 +92,9 @@ fun CineMoraApp() {
                     onAbrir = { contenido ->
                         navController.navigate(Detalle(contenido.id, contenido.tipo))
                     },
+                    onRecomendar = { contenido ->
+                        navController.navigate(Recomendaciones(contenido.id, contenido.tipo))
+                    },
                     onExplorar = { navController.navegarADestinoPrincipal(Inicio) }
                 )
             }
@@ -113,6 +117,18 @@ fun CineMoraApp() {
                 TrailerPlayerScreen(
                     contenido = detalleViewModel.obtenerContenido(ruta.contenidoId, ruta.contenidoTipo),
                     onBack = { navController.navigateUp() }
+                )
+            }
+            composable<Recomendaciones> { backStackEntry ->
+                val ruta = backStackEntry.toRoute<Recomendaciones>()
+                RecomendacionesScreen(
+                    viewModel = viewModel(),
+                    contenidoId = ruta.contenidoId,
+                    contenidoTipo = ruta.contenidoTipo,
+                    onAbrir = { contenido ->
+                        navController.navigate(Detalle(contenido.id, contenido.tipo))
+                    },
+                    onVolver = { navController.navigateUp() }
                 )
             }
             composable<Perfil> {
