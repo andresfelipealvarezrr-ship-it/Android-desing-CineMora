@@ -23,39 +23,56 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cinemora.data.repository.Contenido
 import com.example.cinemora.presentation.components.*
+import com.example.cinemora.presentation.viewmodel.MiListaFiltro
 import com.example.cinemora.presentation.viewmodel.MiListaViewModel
 
 @Composable
 fun MiListaScreen(viewModel: MiListaViewModel, onAbrir: (Contenido) -> Unit, onExplorar: () -> Unit) {
-    val lista by viewModel.contenidos.collectAsStateWithLifecycle()
+    val contenidos by viewModel.contenidos.collectAsStateWithLifecycle()
+    val filtroSeleccionado by viewModel.filtroSeleccionado.collectAsStateWithLifecycle()
+    val lista by viewModel.contenidosFiltrados.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         BrandHeader()
         Column(Modifier.padding(horizontal = 14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column { Text("Mi lista", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 25.sp); Text("Selección temporal de esta sesión", color = Color(0xFFE1B8FA), fontSize = 12.sp) }
+                Column { Text("Mi lista", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 25.sp); Text("Guardado en este dispositivo", color = Color(0xFFE1B8FA), fontSize = 12.sp) }
                 Spacer(Modifier.weight(1f)); Surface(color = Tarjeta, shape = CircleShape) { Icon(Icons.Default.FilterList, "Filtrar", tint = TextoSecundario, modifier = Modifier.padding(10.dp)) }
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                FilterChip(true, { }, { Text("Todos (${lista.size})", fontSize = 10.sp) })
-                FilterChip(false, { }, { Text("Películas", fontSize = 10.sp) })
-                FilterChip(false, { }, { Text("Series", fontSize = 10.sp) })
+                FilterChip(
+                    selected = filtroSeleccionado == MiListaFiltro.TODOS,
+                    onClick = { viewModel.seleccionarFiltro(MiListaFiltro.TODOS) },
+                    label = { Text("Todos (${contenidos.size})", fontSize = 10.sp) }
+                )
+                FilterChip(
+                    selected = filtroSeleccionado == MiListaFiltro.PELICULAS,
+                    onClick = { viewModel.seleccionarFiltro(MiListaFiltro.PELICULAS) },
+                    label = { Text("Películas", fontSize = 10.sp) }
+                )
+                FilterChip(
+                    selected = filtroSeleccionado == MiListaFiltro.SERIES,
+                    onClick = { viewModel.seleccionarFiltro(MiListaFiltro.SERIES) },
+                    label = { Text("Series", fontSize = 10.sp) }
+                )
             }
             Spacer(Modifier.height(12.dp))
         }
-        if (lista.isEmpty()) {
+        if (contenidos.isEmpty()) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)) {
                 item {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(top = 18.dp)) {
                         Box(Modifier.size(104.dp).background(Color(0xFF39234A), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Default.VideoLibrary, null, tint = Color(0xFFE2B6FF), modifier = Modifier.size(50.dp)) }
                         Spacer(Modifier.height(22.dp)); Text("Todavía no has guardado\ncontenidos", color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, fontSize = 17.sp)
-                        Spacer(Modifier.height(9.dp)); Text("Explora el catálogo de TMDB y agrega títulos durante esta sesión. La lista se reinicia al cerrar la app.", color = TextoSecundario, textAlign = TextAlign.Center, fontSize = 12.sp, lineHeight = 17.sp)
+                        Spacer(Modifier.height(9.dp)); Text("Explora el catálogo de TMDB y guarda títulos en este dispositivo. Mi lista no modifica la información de TMDB.", color = TextoSecundario, textAlign = TextAlign.Center, fontSize = 12.sp, lineHeight = 17.sp)
                         Spacer(Modifier.height(22.dp)); Button(onClick = onExplorar, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(Morado), shape = RoundedCornerShape(24.dp)) { Icon(Icons.Default.Explore, null); Spacer(Modifier.width(7.dp)); Text("Explorar catálogo", fontWeight = FontWeight.Bold) }
                         Spacer(Modifier.height(24.dp))
                     }
                 }
                 item { RecommendationCard() }
             }
+        } else if (lista.isEmpty()) {
+            ListaSinResultados(filtroSeleccionado)
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(lista, key = { "${it.tipo}-${it.id}" }) { item ->
@@ -84,12 +101,46 @@ fun MiListaScreen(viewModel: MiListaViewModel, onAbrir: (Contenido) -> Unit, onE
 }
 
 @Composable
+private fun ListaSinResultados(filtro: MiListaFiltro) {
+    val tipo = if (filtro == MiListaFiltro.PELICULAS) "películas" else "series"
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            Modifier.size(88.dp).background(Color(0xFF39234A), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.FilterList, null, tint = Color(0xFFE2B6FF), modifier = Modifier.size(42.dp))
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "No hay $tipo en Mi lista",
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            fontSize = 17.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Prueba con otro filtro para ver los contenidos guardados.",
+            color = TextoSecundario,
+            textAlign = TextAlign.Center,
+            fontSize = 12.sp,
+            lineHeight = 17.sp
+        )
+    }
+}
+
+@Composable
 private fun RecommendationCard() {
     Card(colors = CardDefaults.cardColors(Tarjeta), shape = RoundedCornerShape(12.dp)) {
         Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(color = Color(0xFF3B2450), shape = CircleShape) { Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFFE1B5FF), modifier = Modifier.padding(10.dp)) }
             Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text("Explora más en Inicio", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp); Text("CineMora aún no calcula recomendaciones personalizadas.", color = TextoSecundario, fontSize = 10.sp) }
-            Text("Sesión", color = Color(0xFFE1B5FF), fontSize = 10.sp)
+            Text("Local", color = Color(0xFFE1B5FF), fontSize = 10.sp)
         }
     }
 }

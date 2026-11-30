@@ -1,32 +1,34 @@
 package com.example.cinemora.data.repository
 
-import kotlinx.coroutines.flow.MutableStateFlow
+import com.example.cinemora.data.local.MiListaDao
+import com.example.cinemora.data.local.aContenido
+import com.example.cinemora.data.local.aEntidadMiLista
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 interface MiListaRepository {
     val contenidos: StateFlow<List<Contenido>>
-    fun agregar(contenido: Contenido)
-    fun quitar(contenido: Contenido)
+    suspend fun agregar(contenido: Contenido)
+    suspend fun quitar(contenido: Contenido)
 }
 
-/**
- * Lista de sesión: no escribe en TMDB ni persiste al cerrar la app.
- * Queda aislada para sustituirla más adelante por una fuente local si se autoriza.
- */
-class MiListaEnMemoriaRepository : MiListaRepository {
-    private val _contenidos = MutableStateFlow<List<Contenido>>(emptyList())
-    override val contenidos: StateFlow<List<Contenido>> = _contenidos.asStateFlow()
+/** Fuente local de Mi lista. No realiza escrituras ni cambios sobre TMDB. */
+class RoomMiListaRepository(
+    private val miListaDao: MiListaDao,
+    scope: CoroutineScope
+) : MiListaRepository {
+    override val contenidos: StateFlow<List<Contenido>> = miListaDao.observarContenidos()
+        .map { contenidos -> contenidos.map { it.aContenido() } }
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    override fun agregar(contenido: Contenido) {
-        if (_contenidos.value.none { it.id == contenido.id && it.tipo == contenido.tipo }) {
-            _contenidos.value += contenido
-        }
+    override suspend fun agregar(contenido: Contenido) {
+        miListaDao.agregar(contenido.aEntidadMiLista())
     }
 
-    override fun quitar(contenido: Contenido) {
-        _contenidos.value = _contenidos.value.filterNot {
-            it.id == contenido.id && it.tipo == contenido.tipo
-        }
+    override suspend fun quitar(contenido: Contenido) {
+        miListaDao.quitar(contenido.id, contenido.tipo)
     }
 }

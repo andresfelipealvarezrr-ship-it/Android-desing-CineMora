@@ -52,7 +52,7 @@ fun AgregarContenidoScreen(viewModel: AgregarContenidoViewModel) {
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "Para armar tu selección temporal usa “Agregar a Mi lista” desde el detalle de un título de TMDB.",
+                        "Usa “Agregar a Mi lista” desde el detalle de un título de TMDB para guardarlo en este dispositivo.",
                         color = Color(0xFFE3C8F5)
                     )
                 }

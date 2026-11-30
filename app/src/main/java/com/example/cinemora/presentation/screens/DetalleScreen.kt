@@ -126,8 +126,8 @@ fun DetalleScreen(
                         viewModel.alternarGuardado(item, guardado)
                         scope.launch {
                             snackbar.showSnackbar(
-                                if (guardado) "Eliminado de Mi lista temporal"
-                                else "Agregado a Mi lista temporal"
+                                if (guardado) "Eliminado de Mi lista en este dispositivo"
+                                else "Guardado en Mi lista en este dispositivo"
                             )
                         }
                     },
@@ -140,7 +140,7 @@ fun DetalleScreen(
                     Text(if (guardado) "Quitar de Mi lista" else "Agregar a Mi lista")
                 }
                 Text(
-                    "La lista solo vive durante esta sesión; no modifica TMDB.",
+                    "Mi lista se guarda en este dispositivo; no modifica TMDB.",
                     color = TextoSecundario,
                     modifier = Modifier.padding(top = 5.dp)
                 )
